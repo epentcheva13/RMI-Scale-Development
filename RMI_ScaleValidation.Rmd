@@ -1,0 +1,71 @@
+---
+title: "RMI-Scale testing"
+author: "EP"
+date: "2025-11-15"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(tidyverse)
+library(psych)
+library(dplyr)
+
+dta=read.csv('/Users/esp2171/Documents/GitHub/RMI-Scale-Development/Research+Methods+-+Scale+Testing_November+15,+2025_13.48.csv')
+
+## Remove 2nd row (question phrasing)
+dta <- dta %>% dplyr::slice(-1,-2)
+```
+
+## Scale + Cronbach analysis
+```{r cronbach alpha}
+## Recode item 10 
+dta <- dta %>%
+  mutate(across(Q1_10, ~ recode(., 
+                                  `1` = 7, 
+                                  `2` = 6, 
+                                  `3` = 5,
+                                  `4` = 4,
+                                  `5` = 3,
+                                  `6` = 2,
+                                  `7` = 1)))
+
+dta <- dta %>%
+  mutate(across(starts_with("Q1_"), as.numeric))
+
+dta <- dta %>%
+  rowwise() %>%
+  mutate(CS_score = mean(c_across(starts_with("Q1_")), na.rm = TRUE)) %>%
+  ungroup()
+
+summary(dta$CS_score)
+
+## ALPHA
+alpha(dta %>% select(starts_with("Q1_")))
+
+```
+
+## PCA 
+```{r pca}
+# Step 1: Select and scale all items
+cs_items <- dta %>%
+  dplyr::select(starts_with("Q1_")) %>%
+  na.omit() %>%         
+  scale()              
+
+# Step 2: Run PCA
+pca_result <- prcomp(cs_items, center = TRUE, scale. = TRUE)
+
+# Step 3: View results
+summary(pca_result)
+pca_result$rotation  # loadings
+
+## How many factors to keep: 
+fa.parallel(cs_items, fa = "pc")
+
+# One-component solution
+pc1 <- principal(cs_items, nfactors = 1, rotate = "oblimin", scores = FALSE)
+print(pc1, cut = 0.30, sort = TRUE)
+
+```
